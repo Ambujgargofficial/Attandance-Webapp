@@ -2591,6 +2591,58 @@
         function manualStatusRecord(day) {
             return day && !day.In && !day.Out && ['P','P/A','A'].includes(day.ManualStatus?.status) ? day.ManualStatus : null;
         }
+        function timingVersion(day) {
+            return JSON.stringify([day?.In?.timestamp ?? null, day?.Out?.timestamp ?? null, day?.TimingApproval ?? null]);
+        }
+        function timingAction(emp,date,day,origin,status) {
+            if (!isAdmin || miniSession || !(day?.In || day?.Out) || status.fraudTypes?.length) return '';
+            const selection={id:emp.id,date,origin,version:timingVersion(day),status:status.st};
+            return `<button type="button" class="support-attach-btn" data-timing="${punchHtml(JSON.stringify(selection))}">${status.timing ? 'Edit approval' : 'Approve timing'}</button>`;
+        }
+        document.addEventListener('click',event=>{
+            const button=event.target.closest('[data-timing]');
+            if (!button || !isAdmin || miniSession) return;
+            const actor=currentEmployee;
+            const {id,date,origin,version,status}=JSON.parse(button.dataset.timing);
+            const [inTime,outTime,previous]=JSON.parse(version);
+            const dialog=document.createElement('dialog');
+            dialog.className='rounded-2xl p-5 shadow-xl';
+            dialog.style.width='min(420px,92vw)';
+            const options=['In','Out','Both'].filter(t=>t==='In'?inTime:t==='Out'?outTime:inTime&&outTime);
+            dialog.innerHTML=`<form class="space-y-3"><h3 class="font-bold">Approve punch timing</h3><p>${punchHtml(id)} · ${punchHtml(date)}</p><p>IN · ${punchHtml(inTime?new Date(inTime).toLocaleTimeString('en-IN'):'—')}　 OUT · ${punchHtml(outTime?new Date(outTime).toLocaleTimeString('en-IN'):'—')}</p><label class="block">Approved punch <select name="side">${options.map(t=>'<option>'+t+'</option>').join('')}</select></label><label class="block">Final day status <select name="status">${['P','P/A','A','L','E'].map(t=>'<option>'+t+'</option>').join('')}</select></label><label class="block">Reason for employee<textarea required maxlength="500" class="w-full border rounded-lg p-2"></textarea></label><p role="alert" class="text-red-700"></p><button class="support-send">Save approval</button> <button type="button" data-cancel>Cancel</button> ${previous?'<button type="button" data-remove>Remove approval</button>':''}</form>`;
+            const form=dialog.querySelector('form');
+            form.elements.side.value=options.includes(previous?.side)?previous.side:options.at(-1)==='Both'?'Out':options[0];
+            form.elements.status.value=['P','P/A','A','L','E'].includes(status)?status:'P';
+            const note=form.querySelector('textarea');
+            note.value=previous?.reason||'';
+            let busy=false;
+            async function save(remove) {
+                if (busy) return;
+                busy=true;
+                try {
+                    if (!remove && !note.value.trim()) throw Error('Employee ke liye reason likhein.');
+                    const path='attendance/'+encodeURIComponent(id)+'/'+date;
+                    const snap=await databaseRequest(path,{headers:{'X-Firebase-ETag':'true'}},true);
+                    const day=snap.data;
+                    if (!isAdmin || miniSession || actor!==currentEmployee || !day || !snap.etag || timingVersion(day)!==version ||
+                        ['In','Out'].some(t=>fraudPunchState(day[t],allEmployeesData[id]?.department).held)) throw Error('Attendance changed. Report refresh karein.');
+                    if (remove) delete day.TimingApproval;
+                    else day.TimingApproval={side:form.elements.side.value,status:form.elements.status.value,reason:note.value.trim(),
+                        inTime:inTime??null,outTime:outTime??null,by:actor.id,at:{'.sv':'timestamp'}};
+                    await databaseRequest(path,{method:'PUT',headers:{'if-match':snap.etag},body:JSON.stringify(day)});
+                    dialog.close();
+                    if(isAdmin && activeView==='admin-daywise-view' && origin==='daywise') await fetchDaywiseReport();
+                    if(isAdmin && activeView==='report-section' && origin==='individual') await fetchMyReport();
+                } catch(err){form.querySelector('[role=alert]').textContent=err.message;}
+                finally {busy=false;}
+            }
+            form.onsubmit=e=>{e.preventDefault();save(false);};
+            form.querySelector('[data-cancel]').onclick=()=>{if(!busy)dialog.close();};
+            if(previous) form.querySelector('[data-remove]').onclick=()=>save(true);
+            dialog.oncancel=e=>{if(busy)e.preventDefault();};
+            dialog.onclose=()=>dialog.remove();
+            document.body.append(dialog);dialog.showModal();
+        });
         function manualStatusVersion(day) { return JSON.stringify(day?.ManualStatus || null); }
         function noPunchAction(emp, date, day, origin) {
             if (!isAdmin || !employeeIsActive(emp) || day?.In || day?.Out || date > istDate(Date.now())) return '—';
@@ -2819,7 +2871,7 @@
                         s.st = manual.status;
                         s.rem = 'Attendance marked by Admin · ' + manual.status + (manual.source==='admin-no-punch' ? '\nNo punch required · Full-day paid present' : '') + (manual.remark ? '\nRemark: ' + manual.remark : '');
                         s.punchDetails = [];
-                        if (isWODay) totalWODays--;
+                        if (isWODay && (manual.status !== 'P' || (manual.source === 'admin-no-punch' && punchCategory(emp) !== 'Manual') || sRule?.fullDayPresent)) totalWODays--;
                     } else if(p) {
                         // Special Day remark only if they actually punched
                         if (sRule && sRule.remark) {
@@ -2948,6 +3000,17 @@
                     }
                     if(isWODay && s.st === 'A' && !manual) s.st = 'W/O';
                     
+                    const approval=p?.TimingApproval;
+                    if ((p?.In || p?.Out) && !s.fraudTypes.length && ['In','Out','Both'].includes(approval?.side) &&
+                        ['P','P/A','A','L','E'].includes(approval.status) &&
+                        (p.In?.timestamp ?? null)===(approval.inTime ?? null) && (p.Out?.timestamp ?? null)===(approval.outTime ?? null)) {
+                        s.timing=approval;
+                        const calculated=s.st;
+                        s.st=approval.status;
+                        s.explanation=`Timing approved by Admin · ${approval.side.toUpperCase()}
+Calculated: ${calculated} · Approved: ${s.st}
+Reason: ${approval.reason}`;
+                    }
                     if(s.st === 'P') { sum.P++; physicalDaysPresent++; }
                     else if(s.st === 'P/A') { sum.PA++; physicalDaysPresent++; }
                     else if(s.st === 'A') sum.A++;
@@ -2991,8 +3054,9 @@
             return { statuses, sum, emp, lateDed, earlyDed, totalDed };
         }
 
-        function renderPunchTime(time, flagged) {
+        function renderPunchTime(time, flagged, approved = false) {
             const text = punchHtml(time);
+            if (!flagged && approved) return `<span style="color:#b91c1c" title="Timing approved by Admin">${text}</span>`;
             if (!flagged) return text;
             return `<span class="fraud-time" title="Fraud punch detected. Please ask admin to approve." aria-label="${text} — Fraud approval required"><svg class="fraud-time-caution" aria-hidden="true" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.8 1.9 18.3a2 2 0 0 0 1.7 3h16.8a2 2 0 0 0 1.7-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4m0 4h.01"/></svg>${text}</span>`;
         }
@@ -3002,6 +3066,9 @@
             reportExplanations = new Map(data.statuses.filter(d=>d.explanation).map(d=>[d.date,d.explanation]));
             reportPunchDetails = new Map(data.statuses.map(d=>[d.date,d.punchDetails || []]));
             document.getElementById(headId).innerHTML = `<strong>${data.emp.name || 'N/A'}</strong> | Shift: ${data.emp.startTime||'00:00'} to ${data.emp.endTime||'00:00'}${isAdminMode ? ' | Designation: '+punchHtml(designationName(data.emp)) : ''}`;
+            const approvals=data.statuses.filter(d=>d.timing);
+            if(approvals.length) document.getElementById(headId).insertAdjacentHTML('beforeend',
+                `<div class="text-sm mt-1">Timing approvals · IN ${approvals.filter(d=>d.timing.side!=='Out').length} · OUT ${approvals.filter(d=>d.timing.side!=='In').length}</div>`);
             document.getElementById(headId).classList.remove('hidden');
             
             document.getElementById('sum-tot').innerText = data.sum.Tot;
@@ -3033,7 +3100,7 @@
                     const text = [data.emp.name, d.date].filter(Boolean).join(' · ') + '\n\n' + info;
                     mapCell = (points.length || info) ? `<td><button type="button" data-individual-map="${punchHtml(text)}" data-punch-maps="${punchHtml(JSON.stringify(points))}" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold whitespace-nowrap">Map Info</button></td>` : '<td>—</td>';
                 }
-                h+=`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="font-mono text-xs">${renderPunchTime(d.in, d.fraudTypes?.includes('In'))}</td><td class="font-mono text-xs">${renderPunchTime(d.out, d.fraudTypes?.includes('Out'))}</td><td class="${cls}">${d.st}</td><td>${inf}</td>${photoCells}${mapCell}${isAdminMode ? `<td data-no-export>${noPunchAction(data.emp,d.date,d.noPunchDay,'individual')}</td>` : ''}</tr>`;
+                h+=`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="font-mono text-xs">${renderPunchTime(d.in, d.fraudTypes?.includes('In'), ['In','Both'].includes(d.timing?.side))}</td><td class="font-mono text-xs">${renderPunchTime(d.out, d.fraudTypes?.includes('Out'), ['Out','Both'].includes(d.timing?.side))}</td><td class="${cls}">${d.st}</td><td>${inf}</td>${photoCells}${mapCell}${isAdminMode ? `<td data-no-export>${timingAction(data.emp,d.date,d.noPunchDay,'individual',d) || noPunchAction(data.emp,d.date,d.noPunchDay,'individual')}</td>` : ''}</tr>`;
             });
             h+= `</tbody></table>`;
             document.getElementById(contId).innerHTML = h;
@@ -4607,14 +4674,14 @@
                         <td class="sticky-col-1 font-bold text-gray-700">${id}</td>
                         <td class="sticky-col-2 text-left font-medium">${emp.name || 'Unknown'}</td>
                         <td class="font-mono text-xs text-gray-600">${shift}</td>
-                        <td class="font-mono text-xs ${inTime !== '-' ? 'text-green-700 font-bold' : ''}">${renderPunchTime(inTime, report.statuses[0].fraudTypes?.includes('In'))}</td>
-                        <td class="font-mono text-xs ${outTime !== '-' ? 'text-blue-700 font-bold' : ''}">${renderPunchTime(outTime, report.statuses[0].fraudTypes?.includes('Out'))}</td>
+                        <td class="font-mono text-xs ${inTime !== '-' ? 'text-green-700 font-bold' : ''}">${renderPunchTime(inTime, report.statuses[0].fraudTypes?.includes('In'), ['In','Both'].includes(report.statuses[0].timing?.side))}</td>
+                        <td class="font-mono text-xs ${outTime !== '-' ? 'text-blue-700 font-bold' : ''}">${renderPunchTime(outTime, report.statuses[0].fraudTypes?.includes('Out'), ['Out','Both'].includes(report.statuses[0].timing?.side))}</td>
                         <td class="text-center" data-status="${st}">${stBadge}</td>
                         <td class="text-center whitespace-nowrap" data-export="${punchHtml(infoText || '-')}">${(infoText || punchMapPoints(dayPunch).length) ? `<button type="button" data-daywise-info="${punchHtml(infoText)}" data-punch-maps="${punchHtml(JSON.stringify(punchMapPoints(dayPunch)))}" aria-label="${infoLabel}" title="${infoLabel}" class="w-7 h-7 rounded-full border font-bold ${infoStyle}">ⓘ</button>` : '—'}</td>
                         ${daywisePhotoCell(dayPunch?.In)}
                         ${daywisePhotoCell(dayPunch?.Out)}
                         <td>${punchHtml(designationName(emp))}</td>
-                        <td data-no-export>${dayPunch?.In || dayPunch?.Out ? `<button type="button" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 font-bold text-xs whitespace-nowrap" data-daywise-fraud="${punchHtml(JSON.stringify({id,date:checkDate,name:emp.name||id,fingerprints:Object.fromEntries(['In','Out'].filter(t=>dayPunch?.[t]).map(t=>[t,fraudPunchFingerprint(dayPunch[t])]))}))}">Mark Fraud</button>` : noPunchAction({...emp,id},checkDate,dayPunch,'daywise')}</td>
+                        <td data-no-export>${timingAction({...emp,id},checkDate,dayPunch,'daywise',report.statuses[0])}${dayPunch?.In || dayPunch?.Out ? `<button type="button" class="px-2 py-1 rounded-lg bg-red-50 text-red-700 font-bold text-xs whitespace-nowrap" data-daywise-fraud="${punchHtml(JSON.stringify({id,date:checkDate,name:emp.name||id,fingerprints:Object.fromEntries(['In','Out'].filter(t=>dayPunch?.[t]).map(t=>[t,fraudPunchFingerprint(dayPunch[t])]))}))}">Mark Fraud</button>` : noPunchAction({...emp,id},checkDate,dayPunch,'daywise')}</td>
                     </tr>`;
 
                 });
