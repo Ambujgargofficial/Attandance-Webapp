@@ -809,6 +809,7 @@
                 <button id="adminLocationHealthBtn" type="button" class="bg-amber-50 p-5 rounded-3xl border border-amber-200 flex flex-col items-center text-center"><span class="text-3xl mb-3">🚨</span><span class="font-bold text-[15px] text-amber-800">Location Service Health</span><span id="locationHealthBadge" class="text-xs mt-2" role="status">Checking…</span></button>
                 <button id="adminPhotoCleanupBtn" type="button" class="bg-orange-50 p-5 rounded-3xl border border-orange-200 flex flex-col items-center text-center"><span class="text-3xl mb-3">🗑️</span><span class="font-bold text-[15px] text-orange-800">Delete Old Photos</span></button>
                 <button id="adminFraudApprovalsBtn" type="button" class="bg-red-50 p-5 rounded-3xl border border-red-200 flex flex-col items-center text-center"><span class="text-3xl mb-3">🛡️</span><span class="font-bold text-[15px] text-red-800">Fraud Approval</span></button>
+                <button id="adminMessageSettingsBtn" type="button" class="bg-indigo-50 p-5 rounded-3xl border border-indigo-200 font-bold text-indigo-800"><span class="block text-3xl mb-3">✉️</span>Message Settings</button>
                 <button id="adminMessageReadsBtn" type="button" class="bg-indigo-50 p-5 rounded-3xl shadow-sm border border-indigo-200 flex flex-col items-center text-center"><span class="text-3xl mb-3">✓✓</span><span class="font-bold text-[15px] text-indigo-800">Message Read Reports</span></button>
                 <button id="supportAdminBtn" type="button" class="bg-teal-50 p-5 rounded-3xl shadow-sm border border-teal-200 hover:shadow-md flex flex-col items-center text-center"><span class="text-3xl mb-3">💬</span><span class="font-bold text-[15px] text-teal-800">Employee Chats</span><span id="supportAdminUnread" class="support-unread-badge mt-2" hidden>0</span></button>
                 <button id="admin-btn-delete" type="button" class="bg-red-50 p-5 rounded-3xl shadow-sm border border-red-200 hover:shadow-md flex flex-col items-center text-center">
@@ -827,11 +828,69 @@
             </div>
         </div>
 
+        <div id="admin-message-settings" class="hidden w-full flex-col space-y-4"><div class="flex justify-between items-center"><h2 class="text-xl font-bold">Message Settings</h2><button class="admin-back-btn">← Back</button></div><div class="bg-white p-5 rounded-2xl border space-y-4">                <label class="block font-bold">Message settings for employees<select id="msgMode" class="block w-full p-2 border rounded-xl mt-1"><option value="same">Same message in both places</option><option value="split">Separate popup and Msg button</option></select></label>
+                <div class="flex items-center justify-between border-b pb-4">
+                    <div>
+                        <h3 class="font-bold text-gray-800">Auto-Show Messages</h3>
+                        <p class="text-xs text-gray-500">Automatically open message popup when employee logs in.</p>
+                    </div>
+                    <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                        <input type="checkbox" name="toggle" id="autoShowMsgToggle" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer"/>
+                        <label for="autoShowMsgToggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
+                    </div>
+                </div>
+
+                <!-- MSG Source Selector -->
+                <div class="border-b pb-4">
+                    <h3 class="font-bold text-gray-800 mb-2" id="popupSourceTitle">Message Source</h3>
+                    <p class="text-xs text-gray-500 mb-3">Individual messages come from Column O.</p>
+                    <select id="msgSourceSelect" class="w-full p-2.5 border border-gray-300 rounded-xl bg-gray-50 text-sm font-bold outline-none mb-3">
+                        <option value="sheet">Column O (Individual Employee Message)</option>
+                        <option value="global">Global Custom Message (Sabke liye ek)</option>
+                    </select>
+                    
+                    <label class="block text-sm font-bold mb-3"><span id="popupHeadingLabel">Message heading</span><input type="text" id="popupHeading" maxlength="100" placeholder="✉️ Important Message" class="block w-full mt-1 p-2 border rounded-xl"></label>
+                    <div id="insideControls" class="hidden"><label class="block font-bold">Dashboard Msg button<select id="insideSource" class="w-full p-2 border rounded-xl mb-3"><option value="sheet">Individual employee message (Column O)</option><option value="global">Global message</option></select></label>
+                    <label class="block text-sm font-bold mb-3"><span id="insideHeadingLabel">Dashboard message heading</span><input type="text" id="insideHeading" maxlength="100" placeholder="✉️ Important Message" class="block w-full mt-1 p-2 border rounded-xl"></label>
+                    <label id="insideGlobalBox" class="hidden block text-sm font-bold">Dashboard global message (optional)<textarea id="insideGlobalText" class="w-full border p-2 rounded-xl" rows="3" placeholder="Leave blank to use the shared global message and photo"></textarea></label></div>
+                    <div id="globalMsgContainer" class="hidden">
+                        <label for="globalMsgText" class="block text-xs font-bold text-gray-700 mb-1">Type Global Message</label>
+                        <textarea id="globalMsgText" rows="12" placeholder="Yahan sabhi employees ke liye common message type karein..." style="min-height:280px; resize:vertical; line-height:1.65;" class="w-full p-3 border border-gray-300 rounded-xl bg-gray-50 text-sm font-medium outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"></textarea>
+                        <div class="mt-3 flex flex-wrap items-center gap-2">
+                            <button id="globalMsgAttachBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-sm">📎 Attach Photo</button>
+                            <input id="globalMsgImageInput" type="file" accept="image/*" hidden>
+                            <button id="globalMsgRemoveBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-sm">Remove Photo</button>
+                        </div>
+                        <p id="globalMsgImageStatus" class="text-xs text-gray-500 mt-2" role="status">Optional photo · Up to 12 MB · Automatically compressed</p>
+                        <div id="globalMsgSizeControls" class="hidden mt-3 p-3 rounded-xl bg-indigo-50 border border-indigo-100">
+                            <div class="flex justify-between gap-2 mb-2"><label for="globalMsgImageScale" class="text-sm font-bold text-indigo-900">Photo display size</label><output id="globalMsgImageScaleValue" for="globalMsgImageScale" class="text-sm font-bold text-indigo-700">100%</output></div>
+                            <input id="globalMsgImageScale" type="range" min="25" max="100" step="5" value="100" class="w-full accent-indigo-600" aria-label="Photo display size">
+                            <div class="flex justify-between text-xs text-gray-500"><span>Small</span><span>Full width</span></div>
+                        </div>
+                        <div class="mt-3 rounded-xl bg-slate-50 border p-3">
+                            <p class="text-xs font-bold text-gray-500 mb-3">LIVE PREVIEW · Employee message</p>
+                            <div class="bg-white rounded-2xl shadow-sm p-6 w-full max-w-sm mx-auto">
+                                <h3 id="globalHeadingPreview" class="break-words text-lg font-extrabold text-blue-800 border-b pb-2 mb-3">✉️ Important Message</h3>
+                                <div class="modal-scroll">
+                                    <button id="globalMsgPreviewBtn" type="button" class="hidden w-full mb-3" aria-label="View attached photo full size">
+                                        <img id="globalMsgImagePreview" alt="Global message attachment preview" class="rounded-xl object-contain" style="display:block;margin:0 auto;width:100%;height:auto;max-height:360px;">
+                                    </button>
+                                    <p id="globalMsgTextPreview" class="text-gray-800 text-sm leading-relaxed mb-2 font-medium whitespace-pre-wrap break-words"></p>
+                                </div>
+                                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider text-right mb-4">Global update by Admin</p>
+                                <div class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-center" aria-hidden="true">Close</div>
+                            </div>
+                        </div>
+                        <p class="text-xs text-gray-500 mt-2">Photo aur text publish karne ke liye neeche Save Message Settings dabayein.</p>
+                    </div>
+                </div>
+
+<button id="saveMessageSettings" class="support-send">Save Message Settings</button></div></div>
         <div id="admin-message-reads-view" class="hidden w-full flex-col space-y-4">
             <div class="flex justify-between items-center gap-3"><h2 class="text-xl font-bold">Message Read Reports</h2><button type="button" class="admin-back-btn text-sm font-bold text-indigo-600 px-3 py-2">← Back</button></div>
-            <p class="text-xs text-gray-500">Latest Global / Individual message · Read means the message was opened. Tracking starts with this app update.</p>
+            <p class="text-xs text-gray-500">Read means the message was opened. Earlier receipts are available under “any opening”.</p>
             <div class="read-report-filters">
-                <select id="messageReadSource" aria-label="Message type"><option value="global">Global</option><option value="individual">Individual</option></select>
+                <select id="messageReadSource" aria-label="Message type"><option value="popup">Login popup</option><option value="button">Dashboard Msg button</option><option value="global">Global · any opening</option><option value="individual">Individual · any opening</option></select>
                 <select id="messageReadDept" aria-label="Department"><option value="all">All Departments</option></select>
                 <select id="messageReadLoc" aria-label="Location"><option value="all">All Locations</option></select>
                 <select id="messageReadStatus" aria-label="Read status"><option value="all">All statuses</option><option value="read">Read</option><option value="unread">Not read</option><option value="none">No message</option></select>
@@ -1269,59 +1328,6 @@
             </div>
             
             <div class="bg-white p-5 rounded-2xl border shadow-sm space-y-6">
-                <!-- Toggle MSG -->
-                <div class="flex items-center justify-between border-b pb-4">
-                    <div>
-                        <h3 class="font-bold text-gray-800">Auto-Show Messages</h3>
-                        <p class="text-xs text-gray-500">Automatically open message popup when employee logs in.</p>
-                    </div>
-                    <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
-                        <input type="checkbox" name="toggle" id="autoShowMsgToggle" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer"/>
-                        <label for="autoShowMsgToggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer"></label>
-                    </div>
-                </div>
-
-                <!-- MSG Source Selector -->
-                <div class="border-b pb-4">
-                    <h3 class="font-bold text-gray-800 mb-2">Message Source</h3>
-                    <p class="text-xs text-gray-500 mb-3">Chunein ki employees ko kiska message dikhega.</p>
-                    <select id="msgSourceSelect" class="w-full p-2.5 border border-gray-300 rounded-xl bg-gray-50 text-sm font-bold outline-none mb-3">
-                        <option value="sheet">Column O (Individual Employee Message)</option>
-                        <option value="global">Global Custom Message (Sabke liye ek)</option>
-                    </select>
-                    
-                    <div id="globalMsgContainer" class="hidden">
-                        <label for="globalMsgText" class="block text-xs font-bold text-gray-700 mb-1">Type Global Message</label>
-                        <textarea id="globalMsgText" rows="12" placeholder="Yahan sabhi employees ke liye common message type karein..." style="min-height:280px; resize:vertical; line-height:1.65;" class="w-full p-3 border border-gray-300 rounded-xl bg-gray-50 text-sm font-medium outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"></textarea>
-                        <div class="mt-3 flex flex-wrap items-center gap-2">
-                            <button id="globalMsgAttachBtn" type="button" class="px-3 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-sm">📎 Attach Photo</button>
-                            <input id="globalMsgImageInput" type="file" accept="image/*" hidden>
-                            <button id="globalMsgRemoveBtn" type="button" class="hidden px-3 py-2 rounded-xl bg-red-50 text-red-600 font-bold text-sm">Remove Photo</button>
-                        </div>
-                        <p id="globalMsgImageStatus" class="text-xs text-gray-500 mt-2" role="status">Optional photo · Up to 12 MB · Automatically compressed</p>
-                        <div id="globalMsgSizeControls" class="hidden mt-3 p-3 rounded-xl bg-indigo-50 border border-indigo-100">
-                            <div class="flex justify-between gap-2 mb-2"><label for="globalMsgImageScale" class="text-sm font-bold text-indigo-900">Photo display size</label><output id="globalMsgImageScaleValue" for="globalMsgImageScale" class="text-sm font-bold text-indigo-700">100%</output></div>
-                            <input id="globalMsgImageScale" type="range" min="25" max="100" step="5" value="100" class="w-full accent-indigo-600" aria-label="Photo display size">
-                            <div class="flex justify-between text-xs text-gray-500"><span>Small</span><span>Full width</span></div>
-                        </div>
-                        <div class="mt-3 rounded-xl bg-slate-50 border p-3">
-                            <p class="text-xs font-bold text-gray-500 mb-3">LIVE PREVIEW · Employee message</p>
-                            <div class="bg-white rounded-2xl shadow-sm p-6 w-full max-w-sm mx-auto">
-                                <h3 class="text-lg font-extrabold text-blue-800 border-b pb-2 mb-3">✉️ Important Message</h3>
-                                <div class="modal-scroll">
-                                    <button id="globalMsgPreviewBtn" type="button" class="hidden w-full mb-3" aria-label="View attached photo full size">
-                                        <img id="globalMsgImagePreview" alt="Global message attachment preview" class="rounded-xl object-contain" style="display:block;margin:0 auto;width:100%;height:auto;max-height:360px;">
-                                    </button>
-                                    <p id="globalMsgTextPreview" class="text-gray-800 text-sm leading-relaxed mb-2 font-medium whitespace-pre-wrap break-words"></p>
-                                </div>
-                                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider text-right mb-4">Global update by Admin</p>
-                                <div class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-center" aria-hidden="true">Close</div>
-                            </div>
-                        </div>
-                        <p class="text-xs text-gray-500 mt-2">Photo aur text publish karne ke liye neeche Save Settings dabayein.</p>
-                    </div>
-                </div>
-
                 <!-- Penalty / Deduction Rules -->
                 <div class="border-b pb-4">
                     <h3 class="font-bold text-gray-800 mb-2">Penalty / Deduction Rules</h3>
@@ -1404,7 +1410,7 @@
 
         <div id="msg-modal" class="fixed inset-0 bg-black/60 hidden flex-col items-center justify-center z-50 p-4 backdrop-blur-sm">
             <div class="bg-white rounded-2xl shadow-2xl p-6 w-full max-w-sm max-h-[90vh] overflow-y-auto">
-                <h3 class="text-lg font-extrabold text-blue-800 border-b pb-2 mb-3">✉️ Important Message</h3>
+                <h3 id="employeeMessageHeading" class="break-words text-lg font-extrabold text-blue-800 border-b pb-2 mb-3">✉️ Important Message</h3>
                 <div class="modal-scroll"><button id="msg-modal-photo-btn" type="button" class="hidden w-full mb-3" aria-label="View message photo full size"><img id="msg-modal-photo" alt="Photo shared by Admin" class="w-full rounded-xl object-contain" style="max-height:360px;"></button><p id="msg-modal-text" class="text-gray-800 text-sm leading-relaxed mb-2 font-medium whitespace-pre-wrap"></p></div>
                 <p id="msg-modal-time" class="text-[10px] text-gray-400 font-bold uppercase tracking-wider text-right mb-4"></p>
                 <button class="close-modal-btn w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl hover:bg-blue-700">Close</button>
@@ -1732,7 +1738,7 @@
             activeView = viewId;
             document.body.dataset.view = viewId;
             if(isAdmin && ['admin-dashboard','admin-location-health-view'].includes(viewId))setTimeout(()=>loadLocationHealth(),0);
-            const viewsList = ['admin-mini-manage-view','mini-admin-view','admin-mark-status-view','admin-team-status-view', 'admin-location-health-view', 'admin-photo-cleanup-view', 'admin-fraud-approvals-view', 'admin-message-reads-view', 'support-chat-view', 'login-section', 'forgot-pin-section', 'employee-dashboard', 'attendance-section', 'report-section', 'admin-dashboard', 'admin-daywise-view', 'admin-reports-view', 'admin-master-grid-view', 'admin-manual-view', 'admin-delete-view', 'admin-fraud-view', 'admin-settings-view', 'admin-empdir-view', 'admin-special-view'];
+            const viewsList = ['admin-message-settings','admin-mini-manage-view','mini-admin-view','admin-mark-status-view','admin-team-status-view', 'admin-location-health-view', 'admin-photo-cleanup-view', 'admin-fraud-approvals-view', 'admin-message-reads-view', 'support-chat-view', 'login-section', 'forgot-pin-section', 'employee-dashboard', 'attendance-section', 'report-section', 'admin-dashboard', 'admin-daywise-view', 'admin-reports-view', 'admin-master-grid-view', 'admin-manual-view', 'admin-delete-view', 'admin-fraud-view', 'admin-settings-view', 'admin-empdir-view', 'admin-special-view'];
             
             viewsList.forEach(id => {
                 const el = document.getElementById(id);
@@ -1789,6 +1795,12 @@
                     globalSettings.deptFraudKeywords = st.deptFraudKeywords || {};
                     globalSettings.deptFraudStrictKeywords = st.deptFraudStrictKeywords || {}; 
                     globalSettings.msgSource = st.msgSource || 'sheet';
+                    globalSettings.popupHeading = st.popupHeading || '';
+                    globalSettings.insideHeading = st.insideHeading || '';
+                    globalSettings.msgMode = st.msgMode || 'same';
+                    globalSettings.insideSource = st.insideSource || globalSettings.msgSource;
+                    globalSettings.insideGlobalText = st.insideGlobalText || '';
+                    globalSettings.insideUpdated = st.insideUpdated || null;
                     globalSettings.globalMsgText = st.globalMsgText || '';
                     globalSettings.globalMsgImage = supportSafeImage(st.globalMsgImage) ? st.globalMsgImage : '';
                     globalSettings.globalMsgImageScale = normalizeGlobalMsgScale(st.globalMsgImageScale);
@@ -1904,43 +1916,12 @@
             document.getElementById('emp-details-dash').textContent = `ID: ${currentEmployee.id} | ${currentEmployee.department || ''} | ${currentEmployee.location || ''}`;
             
             const msgBtn = document.getElementById('view-msg-btn');
-            let hasMsg = false;
-            let textToDisplay = "";
-            let timeToDisplay = "";
-
-            if (globalSettings.msgSource === 'global' && (globalSettings.globalMsgText || supportSafeImage(globalSettings.globalMsgImage))) {
-                textToDisplay = globalSettings.globalMsgText;
-                timeToDisplay = formatMessageUpdatedAt(globalSettings.globalMsgUpdatedAt); 
-                hasMsg = true;
-            } else if (globalSettings.msgSource === 'sheet' && currentEmployee.msg && currentEmployee.msg.text) {
-                textToDisplay = currentEmployee.msg.text;
-                timeToDisplay = formatMessageUpdatedAt(currentEmployee.msg.lastUpdated);
-                hasMsg = true;
-            }
-
-            const messagePhoto = globalSettings.msgSource === 'global' && supportSafeImage(globalSettings.globalMsgImage) ? globalSettings.globalMsgImage : '';
-            document.getElementById('msg-modal-photo-btn').classList.toggle('hidden', !messagePhoto);
-            const messageImage = document.getElementById('msg-modal-photo');
-            if (messagePhoto) messageImage.src = messagePhoto; else messageImage.removeAttribute('src');
-            applyGlobalMsgScale(messageImage, globalSettings.globalMsgImageScale);
-            if (hasMsg) {
-                document.getElementById('view-msg-label').innerHTML = globalSettings.msgSource === 'global' ? '<strong>Msg</strong> · <span>Global</span>' : '<strong>Msg</strong> · <span>Personal</span>';
-                document.getElementById('msg-modal-text').innerText = textToDisplay;
-                document.getElementById('msg-modal-time').innerText = globalSettings.msgSource === 'global' ? 'Global update by Admin' : 'Individual message from Admin';
-                document.getElementById('message-updated').textContent = timeToDisplay;
-                document.getElementById('message-panel').classList.remove('hidden');
-                msgBtn.classList.remove('hidden');
-            } else { 
-                msgBtn.classList.add('hidden');
-                document.getElementById('message-panel').classList.add('hidden');
-                document.getElementById('message-updated').textContent = ''; 
-            }
-
-            // Auto-open only for the successful-login call, never for punch/retry refreshes.
-            // Message readiness does not depend on the clock or attendance request finishing.
-            if (showLoginMessage && hasMsg && globalSettings.autoShowMsg && activeView === 'employee-dashboard') {
-                msgBtn.click();
-            }
+            const inside = placedAnnouncement('button', currentEmployee, globalSettings);
+            msgBtn.classList.toggle('hidden', !inside);
+            document.getElementById('message-panel').classList.toggle('hidden', !inside);
+            document.getElementById('view-msg-label').innerHTML = inside?.source === 'global' ? '<strong>Msg</strong> · Global' : '<strong>Msg</strong> · Personal';
+            document.getElementById('message-updated').textContent = inside ? formatMessageUpdatedAt(inside.updated) : '';
+            if (showLoginMessage && globalSettings.autoShowMsg && activeView === 'employee-dashboard') openAnnouncement('popup');
 
             let punchSnap;
             try { const result = await attendanceReady; if (result.error) throw result.error; punchSnap = result.snapshot; }
@@ -3894,7 +3875,7 @@ Reason: ${approval.reason}`;
             if (!file || !isAdmin || globalMsgPhotoBusy) return;
             const version = ++globalMsgPhotoVersion, employee = currentEmployee;
             globalMsgPhotoBusy = true;
-            document.getElementById('saveSettingsBtn').disabled = true;
+            document.getElementById('saveMessageSettings').disabled = true;
             document.getElementById('globalMsgImageStatus').textContent = 'Preparing photo…';
             let url = '';
             try {
@@ -3902,7 +3883,7 @@ Reason: ${approval.reason}`;
                 url = URL.createObjectURL(file);
                 const image = new Image(); image.src = url; await image.decode();
                 const data = await supportEncodeImage(image);
-                if (version !== globalMsgPhotoVersion || !isAdmin || currentEmployee !== employee || activeView !== 'admin-settings-view') return;
+                if (version !== globalMsgPhotoVersion || !isAdmin || currentEmployee !== employee || activeView !== 'admin-message-settings') return;
                 globalMsgImageDraft = data;
                 renderGlobalMsgPhoto();
                 document.getElementById('globalMsgImageStatus').textContent += ' · Original: ' + (file.size / 1024 / 1024).toFixed(2) + ' MB';
@@ -3914,14 +3895,14 @@ Reason: ${approval.reason}`;
                 if (url) URL.revokeObjectURL(url);
                 if (version === globalMsgPhotoVersion) {
                     globalMsgPhotoBusy = false;
-                    document.getElementById('saveSettingsBtn').disabled = false;
+                    document.getElementById('saveMessageSettings').disabled = false;
                 }
             }
         });
 
-        function renderSettingsUI() {
+        function renderMessageSettings() {
             ++globalMsgPhotoVersion; globalMsgPhotoBusy = false;
-            document.getElementById('saveSettingsBtn').disabled = false;
+            document.getElementById('saveMessageSettings').disabled = false;
             document.getElementById('globalMsgImageScale').value = normalizeGlobalMsgScale(globalSettings.globalMsgImageScale);
             globalMsgImageDraft = supportSafeImage(globalSettings.globalMsgImage) ? globalSettings.globalMsgImage : '';
             renderGlobalMsgPhoto();
@@ -3929,19 +3910,40 @@ Reason: ${approval.reason}`;
             document.getElementById('msgSourceSelect').value = globalSettings.msgSource;
             document.getElementById('globalMsgText').value = globalSettings.globalMsgText;
             renderGlobalMsgLivePreview();
+            for (const id of ['popupHeading','insideHeading'])
+                document.getElementById(id).value = globalSettings[id] || defaultMessageHeading;
+            document.getElementById('msgMode').value = globalSettings.msgMode || 'same';
+            document.getElementById('insideSource').value = globalSettings.insideSource || globalSettings.msgSource;
+            document.getElementById('insideGlobalText').value = globalSettings.insideGlobalText || '';
+            toggleMessageControls();
+        }
+        const defaultMessageHeading = '✉️ Important Message';
+        function updateMessageHeadingPreview() {
+            const dashboard = document.getElementById('msgMode').value==='split' && document.getElementById('msgSourceSelect').value!=='global';
+            document.getElementById('globalHeadingPreview').textContent = document.getElementById(dashboard?'insideHeading':'popupHeading').value.trim() || defaultMessageHeading;
+        }
+        for (const id of ['popupHeading','insideHeading'])
+            document.getElementById(id).addEventListener('input',updateMessageHeadingPreview);
+        function toggleMessageControls() {
+            const split=document.getElementById('msgMode').value==='split';
+            const insideGlobal=split && document.getElementById('insideSource').value==='global';
+            document.getElementById('popupHeadingLabel').textContent=split?'Login popup heading':'Message heading for both places';
+            updateMessageHeadingPreview();
+            document.getElementById('popupSourceTitle').textContent=split?'Login popup':'Message source for both places';
+            document.getElementById('insideControls').classList.toggle('hidden',!split);
+            document.getElementById('insideGlobalBox').classList.toggle('hidden',!insideGlobal);
+            document.getElementById('globalMsgContainer').classList.toggle('hidden',!(insideGlobal || document.getElementById('msgSourceSelect').value==='global'));
+        }
+        ['msgMode','insideSource','msgSourceSelect'].forEach(id=>document.getElementById(id).onchange=toggleMessageControls);
+        document.getElementById('adminMessageSettingsBtn').onclick=()=>{
+            if(!isAdmin)return;
+            renderMessageSettings();showView('admin-message-settings','Message Settings');
+        };
+        function renderSettingsUI() {
             document.getElementById('lateThreshold').value = globalSettings.lateThreshold;
             document.getElementById('earlyThreshold').value = globalSettings.earlyThreshold;
             document.getElementById('veryEarlyThreshold').value = globalSettings.veryEarlyThreshold;
             document.getElementById('minHoursForHalfDay').value = globalSettings.minHoursForHalfDay;
-
-            const gContainer = document.getElementById('globalMsgContainer');
-            if(globalSettings.msgSource === 'global') gContainer.classList.remove('hidden');
-            else gContainer.classList.add('hidden');
-            
-            document.getElementById('msgSourceSelect').onchange = (e) => {
-                if(e.target.value === 'global') gContainer.classList.remove('hidden');
-                else gContainer.classList.add('hidden');
-            };
 
             window.renderDeptLocLists();
             window.renderWeekOffs();
@@ -3990,17 +3992,36 @@ Reason: ${approval.reason}`;
             }
         });
 
-        document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
-            if (globalMsgPhotoBusy) return showMessage('Photo prepare ho rahi hai. Ek pal rukiye.');
-            showLoader("Saving settings...");
+        document.getElementById('saveMessageSettings').onclick=async()=>{
+            if(!isAdmin || miniSession || globalMsgPhotoBusy)return;
+            showLoader('Saving message settings…');
             try {
-                let newSettings = { 
+                const newSettings={
                     autoShowMsg: document.getElementById('autoShowMsgToggle').checked,
                     msgSource: document.getElementById('msgSourceSelect').value,
                     globalMsgText: document.getElementById('globalMsgText').value.trim(),
                     globalMsgImage: supportSafeImage(globalMsgImageDraft) ? globalMsgImageDraft : '',
                     globalMsgImageScale: normalizeGlobalMsgScale(document.getElementById('globalMsgImageScale').value),
                     globalMsgUpdatedAt: globalSettings.globalMsgUpdatedAt || null,
+                    popupHeading:document.getElementById('popupHeading').value.trim(),
+                    insideHeading:document.getElementById('insideHeading').value.trim(),
+                    msgMode:document.getElementById('msgMode').value,
+                    insideSource:document.getElementById('insideSource').value,
+                    insideGlobalText:document.getElementById('insideGlobalText').value.trim()
+                };
+                if(newSettings.insideGlobalText !== (globalSettings.insideGlobalText||'')) newSettings.insideUpdated={'.sv':'timestamp'};
+                if (newSettings.globalMsgText !== globalSettings.globalMsgText || newSettings.globalMsgImage !== (globalSettings.globalMsgImage || '') || (newSettings.globalMsgImage && newSettings.globalMsgImageScale !== normalizeGlobalMsgScale(globalSettings.globalMsgImageScale))) {
+                    newSettings.globalMsgUpdatedAt = { '.sv': 'timestamp' };
+                }
+                Object.assign(globalSettings,await databaseRequest('settings',{method:'PATCH',body:JSON.stringify(newSettings)}));
+                showMessage('Message settings saved.','success');
+            } catch(err){showMessage('Message settings save nahi hui.','error');} finally {hideLoader();}
+        };
+        document.getElementById('saveSettingsBtn').addEventListener('click', async () => {
+            if (globalMsgPhotoBusy) return showMessage('Photo prepare ho rahi hai. Ek pal rukiye.');
+            showLoader("Saving settings...");
+            try {
+                let newSettings = { 
                     lateThreshold: parseInt(document.getElementById('lateThreshold').value) || 3,
                     earlyThreshold: parseInt(document.getElementById('earlyThreshold').value) || 3,
                     veryEarlyThreshold: parseFloat(document.getElementById('veryEarlyThreshold').value) || 2,
@@ -4025,11 +4046,7 @@ Reason: ${approval.reason}`;
                     newSettings.deptFraudStrictKeywords[inp.getAttribute('data-dept')] = inp.value.trim();
                 });
                 
-                // Text or photo edits update the message timestamp, not unrelated settings saves.
-                if (newSettings.globalMsgText !== globalSettings.globalMsgText || newSettings.globalMsgImage !== (globalSettings.globalMsgImage || '') || (newSettings.globalMsgImage && newSettings.globalMsgImageScale !== normalizeGlobalMsgScale(globalSettings.globalMsgImageScale))) {
-                    newSettings.globalMsgUpdatedAt = { '.sv': 'timestamp' };
-                }
-                globalSettings = await databaseRequest('settings', { method: 'PUT', body: JSON.stringify(newSettings) });
+                Object.assign(globalSettings, await databaseRequest('settings', { method: 'PATCH', body: JSON.stringify(newSettings) }));
                 showMessage("Settings Saved Successfully!", "success");
             } catch(e) { showMessage("Error saving settings.", "error"); } finally { hideLoader(); }
         });
@@ -4750,7 +4767,7 @@ Reason: ${approval.reason}`;
         document.getElementById('verifyLoginBtn').addEventListener('click', verifyLogin);
         document.getElementById('btn-logout').addEventListener('click', () => { if(miniSession)miniCall('miniLogout').catch(()=>{}); miniSession=null; mainAdminCredentials=null; miniRows=[];miniData=null;miniLoadedRange=null;supportStop(); ++dashboardVersion; ++reportVersion; currentEmployee = null; markStatusRows=[]; markStatusDate=''; ++markStatusVersion; invalidateAppClock(); isAdmin = false; document.getElementById('employeeId').value=''; document.getElementById('employeePin').value=''; stopCamera(); showView('login-section'); });
         
-        document.getElementById('view-msg-btn').addEventListener('click', () => { document.getElementById('msg-modal').classList.remove('hidden'); document.getElementById('msg-modal').classList.add('flex'); trackAnnouncementRead(); });
+        document.getElementById('view-msg-btn').addEventListener('click', () => openAnnouncement('button'));
         document.getElementById('openReportDirectBtn').addEventListener('click', openTodayReport);
 
         document.getElementById('showForgotBtn').addEventListener('click', () => showView('forgot-pin-section', 'Reset Password (PIN)'));
@@ -5605,6 +5622,34 @@ Reason: ${approval.reason}`;
             if (!employee?.msg?.text) return null;
             return { source: 'individual', text: String(employee.msg.text), updated: employee.msg.lastUpdated || null };
         }
+        function placementSource(place,settings) {
+            const choice=place==='button' && settings.msgMode==='split' ? settings.insideSource || settings.msgSource : settings.msgSource;
+            return choice==='global'?'global':'individual';
+        }
+        function placedAnnouncement(place,employee,settings) {
+            const source=placementSource(place,settings);
+            if(place==='button' && settings.msgMode==='split' && source==='global' && settings.insideGlobalText)
+                return {source,text:settings.insideGlobalText,updated:settings.insideUpdated||null};
+            return announcementContent(source,employee,settings);
+        }
+        let openedAnnouncement=null;
+        function openAnnouncement(place) {
+            if(!currentEmployee || isAdmin || activeView!=='employee-dashboard')return;
+            const content=placedAnnouncement(place,currentEmployee,globalSettings);
+            if(!content)return;
+            const heading = place==='button' && globalSettings.msgMode==='split' ? globalSettings.insideHeading : globalSettings.popupHeading;
+            document.getElementById('employeeMessageHeading').textContent = heading || defaultMessageHeading;
+            openedAnnouncement={employee:currentEmployee,place,content};
+            const image=document.getElementById('msg-modal-photo');
+            const photo=supportSafeImage(content.image);
+            if(photo) image.src=content.image; else image.removeAttribute('src');
+            applyGlobalMsgScale(image,content.scale);
+            document.getElementById('msg-modal-photo-btn').classList.toggle('hidden',!photo);
+            document.getElementById('msg-modal-text').textContent=content.text;
+            document.getElementById('msg-modal-time').textContent=content.source==='global'?'Global update by Admin':'Individual message from Admin';
+            document.getElementById('msg-modal').classList.replace('hidden','flex');
+            trackAnnouncementRead();
+        }
         function announcementHash(content) {
             const serialized = JSON.stringify(content);
             if (!announcementHashes.has(serialized)) {
@@ -5618,20 +5663,22 @@ Reason: ${approval.reason}`;
         }
         async function trackAnnouncementRead() {
             if (!currentEmployee || isAdmin || document.hidden || document.getElementById('msg-modal').classList.contains('hidden')) return;
-            const employee = currentEmployee, source = globalSettings.msgSource === 'global' ? 'global' : 'individual';
-            const content = announcementContent(source, employee); if (!content) return;
+            if(openedAnnouncement?.employee!==currentEmployee)return;
+            const {employee,content,place}=openedAnnouncement;
+            const source=content.source, field=place+'ReadAt';
             try {
-                const hash = await announcementHash(content), path = announcementReceiptPath(source, employee.id, hash);
-                if (currentEmployee !== employee || isAdmin || document.hidden || document.getElementById('msg-modal').classList.contains('hidden') || announcementReceipted.has(path) || announcementPending.has(path)) return;
-                announcementPending.add(path);
+                const hash=await announcementHash(content), path=announcementReceiptPath(source,employee.id,hash), key=path+'/'+field;
+                if(currentEmployee!==employee || isAdmin || announcementReceipted.has(key) || announcementPending.has(key))return;
+                announcementPending.add(key);
                 try {
-                    if (!navigator.onLine) return;
-                    await runTransaction(ref(database, path), existing => {
-                        if (existing || currentEmployee !== employee || isAdmin) return;
-                        return { readAt: serverTimestamp(), employeeId: employee.id, source };
-                    }, { applyLocally: false });
-                    announcementReceipted.add(path);
-                } finally { announcementPending.delete(path); }
+                    if(!navigator.onLine)return;
+                    const result=await runTransaction(ref(database,path),existing=>{
+                        if(currentEmployee!==employee || isAdmin)return;
+                        if(existing?.[field])return existing;
+                        return {...existing,employeeId:employee.id,source,readAt:existing?.readAt || serverTimestamp(),[field]:serverTimestamp()};
+                    },{applyLocally:false});
+                    if(result.committed)announcementReceipted.add(key);
+                } finally {announcementPending.delete(key);}
             } catch (err) { console.warn('Message read receipt pending.'); }
         }
         window.addEventListener('online', trackAnnouncementRead);
@@ -5660,7 +5707,8 @@ Reason: ${approval.reason}`;
         async function refreshMessageReadReport() {
             if (!isAdmin || !currentEmployee) return;
             const admin = currentEmployee, version = ++messageReadVersion;
-            const source = document.getElementById('messageReadSource').value;
+            const selection = document.getElementById('messageReadSource').value;
+            const placed=['popup','button'].includes(selection);
             messageReadRows = []; document.getElementById('messageReadBody').replaceChildren();
             const button = document.getElementById('messageReadsRefresh'); button.disabled = true;
             document.getElementById('messageReadsExport').disabled = true;
@@ -5668,7 +5716,8 @@ Reason: ${approval.reason}`;
             try {
                 const [employees, settings] = await Promise.all([databaseRequest('employees'), databaseRequest('settings')]);
                 const entries = Object.entries(employees || {}).filter(([, emp]) => employeeIsActive(emp)).sort(([, a], [, b]) => String(a.name || '').localeCompare(String(b.name || '')));
-                const globalContent = announcementContent('global', null, settings || {});
+                const source=placed?placementSource(selection,settings||{}):selection;
+                const globalContent=placed?placedAnnouncement(selection,null,settings||{}):announcementContent('global',null,settings||{});
                 const globalHash = source === 'global' && globalContent ? await announcementHash(globalContent) : null;
                 const globalReads = globalHash ? await databaseRequest(`announcementReads/global/${globalHash}`) || {} : {};
                 let next = 0; const rows = new Array(entries.length);
@@ -5679,8 +5728,9 @@ Reason: ${approval.reason}`;
                         const content = source === 'global' ? globalContent : announcementContent('individual', emp);
                         let receipt = null;
                         if (content) receipt = source === 'global' ? globalReads[id] : await databaseRequest(announcementReceiptPath('individual', id, await announcementHash(content)));
+                        const readAt=receipt?.[placed ? selection+'ReadAt' : 'readAt'];
                         rows[index] = { id, name: emp.name || id, department: emp.department || '', location: emp.location || '', phone: emp.phone || emp.mobile || '', content,
-                            status: !content ? 'none' : Number.isFinite(receipt?.readAt) ? 'read' : 'unread', readAt: Number.isFinite(receipt?.readAt) ? receipt.readAt : null };
+                            status: !content ? 'none' : Number.isFinite(readAt) ? 'read' : 'unread', readAt: Number.isFinite(readAt) ? readAt : null };
                     }
                 }));
                 if (version !== messageReadVersion || currentEmployee !== admin || !isAdmin || activeView !== 'admin-message-reads-view') return;
@@ -5698,7 +5748,7 @@ Reason: ${approval.reason}`;
             if (!isAdmin) return;
             messageReadRows = []; document.getElementById('messageReadBody').replaceChildren();
             ['messageReadDept', 'messageReadLoc', 'messageReadStatus'].forEach(id => document.getElementById(id).value = 'all');
-            document.getElementById('messageReadSearch').value = ''; document.getElementById('messageReadSource').value = 'global';
+            document.getElementById('messageReadSearch').value = ''; document.getElementById('messageReadSource').value = 'popup';
             showView('admin-message-reads-view', 'Message Read Reports'); refreshMessageReadReport();
         });
         document.getElementById('messageReadSource').addEventListener('change', refreshMessageReadReport);
