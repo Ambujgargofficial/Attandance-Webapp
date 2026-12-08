@@ -53,6 +53,10 @@
         .sticky-col-2 { position: sticky; left: 70px; z-index: 20; background-color: #f9fafb; border-right: 2px solid #e5e7eb; min-width: 130px; }
 
         input[type="date"], input[type="month"], input[type="time"] { min-width: 140px; letter-spacing: 0.5px; }
+        #remark-modal-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+        #remark-modal #fraudRequestActions:empty,
+        #remark-modal #attendancePunchDetails:empty,
+        #remark-modal-text:empty { display: none; }
         .modal-scroll { max-height: 60vh; overflow-y: auto; }
         
         .show-block { display: block !important; }
@@ -1780,7 +1784,7 @@
         window.showRemark = (txt) => {
             document.getElementById('fraudRequestActions').replaceChildren();
             document.getElementById('attendancePunchDetails').replaceChildren(); 
-            document.getElementById('remark-modal-text').innerText = txt; 
+            document.getElementById('remark-modal-text').textContent = txt; 
             document.getElementById('remark-modal').classList.remove('hidden'); 
             document.getElementById('remark-modal').classList.add('flex'); 
         };
@@ -2826,7 +2830,7 @@
             const rule=globalSettings.specialDays?.[row.date]?.[department] || globalSettings.specialDays?.[row.date]?.all;
             const lines=[];
             if(row.eventInfo && rule) {
-                lines.push('Special Event'+(rule.remark?' · Admin Remark: '+rule.remark:''));
+                lines.push('Special Event'+(rule.remark?'\nAdmin Remark: '+rule.remark:''));
                 if(rule.inTime) lines.push('Allowed IN: '+rule.inTime);
                 if(rule.outTime) lines.push('Allowed OUT: '+rule.outTime);
                 if(rule.minHrs) lines.push('Minimum duty for Half Day: '+rule.minHrs+' hours');
@@ -2836,12 +2840,12 @@
             for(const {type,punch} of row.punchDetails || []) {
                 const side=type.toUpperCase();
                 const state=fraudPunchState(punch,department);
-                if(state.reason) lines.push(side+' · '+(state.held?(state.status==='rejected'?'एडमिन ने पंच अस्वीकार किया है।':'एडमिन की मंज़ूरी बाकी है।'):'एडमिन ने पंच मंज़ूर किया है।')+' '+fraudReasonHindi(state.reason));
+                if(state.reason) lines.push(side+'\n'+(state.held?(state.status==='rejected'?'एडमिन ने पंच अस्वीकार किया है।':'एडमिन की मंज़ूरी बाकी है।'):'एडमिन ने पंच मंज़ूर किया है।')+' '+fraudReasonHindi(state.reason));
                 if(punch.remark && String(punch.remark).trim().toLowerCase()!=='old data imported')
-                    lines.push(side+' · Remark: '+punch.remark);
+                    lines.push(side+'\nRemark: '+punch.remark);
                 else if(!punch.remark && punch.address==='Manual Entry by Admin') lines.push(side+' एडमिन ने दर्ज किया।');
             }
-            return lines.join('\n\n');
+            return lines.join('\n');
         }
         function calculateReport(emp, punches, startStr, endStr) {
             let start = new Date(`${startStr}T00:00:00`);
@@ -2943,7 +2947,7 @@
                                 const requiredMinutes = Math.round(minHalfDayHrs * 60);
                                 const duration = minutes => `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
                                 const अवधि = n => `${Math.floor(n/60)} घंटे ${n%60} मिनट`;
-                                s.reasonHi = `IN: ${s.in} · OUT: ${s.out}\nAuto Remark: कुल ड्यूटी ${अवधि(workedMinutes)} रही। आधे दिन के लिए ${अवधि(requiredMinutes)} ज़रूरी थी। ${अवधि(requiredMinutes-workedMinutes)} कम होने से अनुपस्थित (A) दर्ज हुआ।`;
+                                s.reasonHi = `IN: ${s.in}\nOUT: ${s.out}\nAuto Remark: कुल ड्यूटी ${अवधि(workedMinutes)} रही। आधे दिन के लिए ${अवधि(requiredMinutes)} ज़रूरी थी। ${अवधि(requiredMinutes-workedMinutes)} कम होने से अनुपस्थित (A) दर्ज हुआ।`;
                                 s.explanation = `Absent · ${dKey}\n\nIN: ${s.in} · OUT: ${s.out}\nCounted duty: ${duration(workedMinutes)}\nMinimum duty required for Half Day: ${duration(requiredMinutes)} (${minHalfDayHrs} hours)\nShort by: ${duration(requiredMinutes - workedMinutes)}\n\nYour duty duration was below the configured minimum for Half Day, so this day is counted as Absent (A).\nAttendance credit: 0 day.\n${sRule?.minHrs ? 'Special-day minimum duty rule applied.' : 'Configured minimum duty rule applied.'}`;
                             } else {
                                 let exp = emp.startTime ? emp.startTime.split(':') : null;
@@ -2992,7 +2996,7 @@
                                         s.st = 'P/A';
                                         const cutoff = halfCut.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
                                         s.explanation = `Half Day · IN: ${s.in} · OUT: ${s.out} · Half-day cutoff: ${cutoff}`;
-                                        s.reasonHi = `IN: ${s.in} · OUT: ${s.out}\nHalf-day cutoff: ${cutoff}\nAuto Remark: आपका आने का पंच आधे दिन की निर्धारित सीमा पर या उसके बाद लगा। इसलिए इस दिन आधी हाज़िरी दर्ज हुई।`;
+                                        s.reasonHi = `IN: ${s.in}\nOUT: ${s.out}\nHalf-day cutoff: ${cutoff}\nAuto Remark: आपका आने का पंच आधे दिन की निर्धारित सीमा पर या उसके बाद लगा। इसलिए इस दिन आधी हाज़िरी दर्ज हुई।`;
                                     }
                                     else if(isVeryEarly) s.st = 'P/A'; 
                                     else if(isLate && isEarly) s.st = 'P/A'; 
@@ -3030,7 +3034,7 @@
                         s.timing=approval;
                         const calculated=s.st;
                         s.st=approval.status;
-                        s.reasonHi=`एडमिन ने ${{In:'आने का पंच',Out:'जाने का पंच',Both:'दोनों पंच'}[approval.side]} मंज़ूर किया।\nCalculated: ${calculated} · Approved: ${s.st}\nAdmin Remark: ${approval.reason}`;
+                        s.reasonHi=`एडमिन ने ${{In:'आने का पंच',Out:'जाने का पंच',Both:'दोनों पंच'}[approval.side]} मंज़ूर किया।\nCalculated: ${calculated}\nApproved: ${s.st}\nAdmin Remark: ${approval.reason}`;
                         s.explanation=`Timing approved by Admin · ${approval.side.toUpperCase()}
 Calculated: ${calculated} · Approved: ${s.st}
 Reason: ${approval.reason}`;
@@ -4730,7 +4734,7 @@ Reason: ${approval.reason}`;
                     let shift = `${emp.startTime || '00:00'} - ${emp.endTime || '00:00'}`;
 
                     const infoText = punchReportInfo(dayPunch, report.statuses[0], emp.department);
-                    const dialogInfo=[attendanceReasonHindi(report.statuses[0],emp.department), ...['In','Out'].filter(t=>dayPunch?.[t]?.address).map(t=>t.toUpperCase()+' · Address: '+verifiedDaywiseAddress(dayPunch[t]))].filter(Boolean).join('\n\n');
+                    const dialogInfo=[attendanceReasonHindi(report.statuses[0],emp.department), ...['In','Out'].filter(t=>dayPunch?.[t]?.address).map(t=>t.toUpperCase()+'\nAddress: '+verifiedDaywiseAddress(dayPunch[t]))].filter(Boolean).join('\n');
                     const infoStyle = report.statuses[0].fraudTypes?.length ? 'bg-red-50 border-red-300 text-red-600' : 'bg-indigo-50 border-indigo-200 text-indigo-700';
                     const infoLabel = report.statuses[0].fraudTypes?.length ? 'Suspicious punch — view reasons, remark and address' : 'View remark / address';
 
