@@ -2814,7 +2814,7 @@
         }
         function fraudReasonHindi(reason) {
             const prefix='Marked as Fraud by Admin: ';
-            if(reason.startsWith(prefix)) return 'एडमिन ने पंच को फ़्रॉड चिह्नित किया। कारण: '+reason.slice(prefix.length);
+            if(reason.startsWith(prefix)) return 'एडमिन ने पंच को फ़्रॉड चिह्नित किया। Admin Remark: '+reason.slice(prefix.length);
             const labels={'Location not in Safe list':'पंच का पता विभाग की स्वीकृत स्थानों की सूची से मेल नहीं खाता।',
                 'GPS coordinates missing/invalid':'पंच के जीपीएस निर्देशांक उपलब्ध नहीं हैं या अमान्य हैं।',
                 'Address unavailable':'पंच का पता उपलब्ध नहीं है।','Photo unavailable':'पंच की फ़ोटो उपलब्ध नहीं है।'};
@@ -2826,19 +2826,19 @@
             const rule=globalSettings.specialDays?.[row.date]?.[department] || globalSettings.specialDays?.[row.date]?.all;
             const lines=[];
             if(row.eventInfo && rule) {
-                lines.push('विशेष आयोजन'+(rule.remark?' · एडमिन की टिप्पणी: '+rule.remark:''));
-                if(rule.inTime) lines.push('आने का निर्धारित समय: '+rule.inTime);
-                if(rule.outTime) lines.push('जाने का निर्धारित समय: '+rule.outTime);
-                if(rule.minHrs) lines.push('आधे दिन के लिए आवश्यक ड्यूटी: '+rule.minHrs+' घंटे।');
+                lines.push('Special Event'+(rule.remark?' · Admin Remark: '+rule.remark:''));
+                if(rule.inTime) lines.push('Allowed IN: '+rule.inTime);
+                if(rule.outTime) lines.push('Allowed OUT: '+rule.outTime);
+                if(rule.minHrs) lines.push('Minimum duty for Half Day: '+rule.minHrs+' hours');
             }
-            if(manual) lines.push('एडमिन ने हाज़िरी दर्ज की: '+manual.status+'।'+(manual.source==='admin-no-punch'?' पूरे दिन की हाज़िरी के लिए पंच आवश्यक नहीं था।':'')+(manual.remark?'\nटिप्पणी: '+manual.remark:''));
+            if(manual) lines.push('Marked by Admin: '+manual.status+'।'+(manual.source==='admin-no-punch'?' पूरे दिन की हाज़िरी के लिए पंच आवश्यक नहीं था।':'')+(manual.remark?'\nAdmin Remark: '+manual.remark:''));
             if(row.reasonHi) lines.push(row.reasonHi);
             for(const {type,punch} of row.punchDetails || []) {
-                const side=type==='In'?'आने का पंच':'जाने का पंच';
+                const side=type.toUpperCase();
                 const state=fraudPunchState(punch,department);
                 if(state.reason) lines.push(side+' · '+(state.held?(state.status==='rejected'?'एडमिन ने पंच अस्वीकार किया है।':'एडमिन की मंज़ूरी बाकी है।'):'एडमिन ने पंच मंज़ूर किया है।')+' '+fraudReasonHindi(state.reason));
                 if(punch.remark && String(punch.remark).trim().toLowerCase()!=='old data imported')
-                    lines.push(side+' · टिप्पणी: '+punch.remark);
+                    lines.push(side+' · Remark: '+punch.remark);
                 else if(!punch.remark && punch.address==='Manual Entry by Admin') lines.push(side+' एडमिन ने दर्ज किया।');
             }
             return lines.join('\n\n');
@@ -2943,7 +2943,7 @@
                                 const requiredMinutes = Math.round(minHalfDayHrs * 60);
                                 const duration = minutes => `${Math.floor(minutes / 60)} hr ${minutes % 60} min`;
                                 const अवधि = n => `${Math.floor(n/60)} घंटे ${n%60} मिनट`;
-                                s.reasonHi = `आने का समय: ${s.in}। जाने का समय: ${s.out}। कुल ड्यूटी ${अवधि(workedMinutes)} रही। आधे दिन के लिए ${अवधि(requiredMinutes)} ज़रूरी थी। ${अवधि(requiredMinutes-workedMinutes)} कम होने से अनुपस्थित (A) दर्ज हुआ।`;
+                                s.reasonHi = `IN: ${s.in} · OUT: ${s.out}\nAuto Remark: कुल ड्यूटी ${अवधि(workedMinutes)} रही। आधे दिन के लिए ${अवधि(requiredMinutes)} ज़रूरी थी। ${अवधि(requiredMinutes-workedMinutes)} कम होने से अनुपस्थित (A) दर्ज हुआ।`;
                                 s.explanation = `Absent · ${dKey}\n\nIN: ${s.in} · OUT: ${s.out}\nCounted duty: ${duration(workedMinutes)}\nMinimum duty required for Half Day: ${duration(requiredMinutes)} (${minHalfDayHrs} hours)\nShort by: ${duration(requiredMinutes - workedMinutes)}\n\nYour duty duration was below the configured minimum for Half Day, so this day is counted as Absent (A).\nAttendance credit: 0 day.\n${sRule?.minHrs ? 'Special-day minimum duty rule applied.' : 'Configured minimum duty rule applied.'}`;
                             } else {
                                 let exp = emp.startTime ? emp.startTime.split(':') : null;
@@ -2988,7 +2988,12 @@
                                     let isEarly = oT < earlyCut;
                                     let isVeryEarly = oT < veryEarlyCut;
                                     
-                                    if(iT >= halfCut) s.st = 'P/A';
+                                    if(iT >= halfCut) {
+                                        s.st = 'P/A';
+                                        const cutoff = halfCut.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true});
+                                        s.explanation = `Half Day · IN: ${s.in} · OUT: ${s.out} · Half-day cutoff: ${cutoff}`;
+                                        s.reasonHi = `IN: ${s.in} · OUT: ${s.out}\nHalf-day cutoff: ${cutoff}\nAuto Remark: आपका आने का पंच आधे दिन की निर्धारित सीमा पर या उसके बाद लगा। इसलिए इस दिन आधी हाज़िरी दर्ज हुई।`;
+                                    }
                                     else if(isVeryEarly) s.st = 'P/A'; 
                                     else if(isLate && isEarly) s.st = 'P/A'; 
                                     else if(isLate) s.st = 'L';
@@ -3025,7 +3030,7 @@
                         s.timing=approval;
                         const calculated=s.st;
                         s.st=approval.status;
-                        s.reasonHi=`एडमिन ने ${{In:'आने का पंच',Out:'जाने का पंच',Both:'दोनों पंच'}[approval.side]} मंज़ूर किया। नियम से दर्ज स्थिति: ${calculated}। मंज़ूर स्थिति: ${s.st}।\nकारण: ${approval.reason}`;
+                        s.reasonHi=`एडमिन ने ${{In:'आने का पंच',Out:'जाने का पंच',Both:'दोनों पंच'}[approval.side]} मंज़ूर किया।\nCalculated: ${calculated} · Approved: ${s.st}\nAdmin Remark: ${approval.reason}`;
                         s.explanation=`Timing approved by Admin · ${approval.side.toUpperCase()}
 Calculated: ${calculated} · Approved: ${s.st}
 Reason: ${approval.reason}`;
@@ -3055,7 +3060,7 @@ Reason: ${approval.reason}`;
             let earlyDed = Math.floor(sum.E / eThresh) * 0.5;
             let totalDed = lateDed + earlyDed;
             for(const day of statuses) if(day.st==='E' && day.reasonHi)
-                day.reasonHi+=`\nइस अवधि में जल्दी जाने की संख्या: ${sum.E}। हर ${eThresh} बार पर आधे दिन की कटौती होती है। इस अवधि की कटौती: ${earlyDed} दिन।`;
+                day.reasonHi+=`\nEarly Exit count: ${sum.E}। हर ${eThresh} बार पर आधे दिन की कटौती होती है। इस अवधि में ${earlyDed} दिन की कटौती हुई।`;
             statuses.forEach(day=>{if(day.st==='E' && day.explanation)day.explanation+=`\n\nSelected report period: ${startStr} to ${endStr}\nEarly Exit count: ${sum.E}\nRule: every ${eThresh} Early Exits deduct 0.5 day.\nEarly-exit deduction in this report: ${earlyDed} day(s).`;});
             
             if (diffDays >= 20) {
