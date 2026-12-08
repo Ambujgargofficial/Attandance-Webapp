@@ -2988,18 +2988,14 @@
                                     let isEarly = oT < earlyCut;
                                     let isVeryEarly = oT < veryEarlyCut;
                                     
-                                    const clock = t => t.toLocaleTimeString('hi-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
-                                    if(iT >= halfCut) s.reasonHi=`आने का पंच ${clock(iT)} बजे लगा। ${clock(halfCut)} बजे से आधे दिन का नियम लागू होता है, इसलिए आधा दिन दर्ज हुआ।`;
-                                    else if(isVeryEarly) s.reasonHi=`जाने का पंच अनुमत समय (${clock(earlyCut)} बजे) से ${Math.round((earlyCut-oT)/60000)} मिनट पहले लगा। यह ${veHours} घंटे की सीमा से अधिक है, इसलिए आधा दिन दर्ज हुआ।`;
-                                    else if(isLate && isEarly) s.reasonHi='आने का पंच अनुमत समय के बाद और जाने का पंच अनुमत समय से पहले लगा। इसलिए आधा दिन दर्ज हुआ।';
-                                    else if(isLate) s.reasonHi=`आने का पंच अनुमत समय (${clock(lateCut)} बजे) से ${Math.round((iT-lateCut)/60000)} मिनट बाद लगा। इसलिए देर से आना दर्ज हुआ।`;
-                                    else if(isEarly) s.reasonHi=`जाने का पंच ${clock(oT)} बजे लगा। छूट सहित जाने का अनुमत समय ${clock(earlyCut)} बजे था। आप ${Math.round((earlyCut-oT)/60000)} मिनट पहले गए।`;
                                     if(iT >= halfCut) s.st = 'P/A';
                                     else if(isVeryEarly) s.st = 'P/A'; 
                                     else if(isLate && isEarly) s.st = 'P/A'; 
                                     else if(isLate) s.st = 'L';
                                     else if(isEarly) {
                                         s.st = 'E';
+                                        const clock = t => t.toLocaleTimeString('hi-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
+                                        s.reasonHi=`जाने का पंच ${clock(oT)} बजे लगा। छूट सहित जाने का अनुमत समय ${clock(earlyCut)} बजे था। आप ${Math.round((earlyCut-oT)/60000)} मिनट पहले गए।`;
                                         s.explanation = `Early Exit · ${dKey}\n\nIN: ${s.in} · OUT: ${s.out}\nAllowed OUT from: ${earlyCut.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'})}\nOUT grace: ${Number(emp.allowanceOut)||0} minutes\nYou punched OUT ${Math.round((earlyCut-oT)/60000)} minutes before the allowed time.\n${sRule?.outTime ? 'Special-day OUT timing applied.\n' : ''}Base attendance credit: 1 day (before period deductions).`;
                                     }
                                     else s.st = 'P';
@@ -3009,7 +3005,6 @@
                             }
 
                         } else if(p.In || p.Out) {
-                            s.reasonHi=s.fraudTypes.length?'केवल एक पंच मान्य है। इसलिए आधे दिन की हाज़िरी दर्ज हुई।':'केवल '+(p.In?'आने':'जाने')+' का पंच दर्ज है। इसलिए आधे दिन की हाज़िरी लगी।';
                             s.st = 'P/A'; 
                         }
                     }
@@ -3035,8 +3030,6 @@
 Calculated: ${calculated} · Approved: ${s.st}
 Reason: ${approval.reason}`;
                     }
-                    if(!manual && !p?.In && !p?.Out && s.st==='A' && !s.fraudTypes.length) s.reasonHi='इस तारीख पर आने या जाने का कोई पंच दर्ज नहीं है। इसलिए अनुपस्थित दर्ज हुआ।';
-                    if(s.st==='W/O' && s.reasonHi) s.reasonHi+=' यह साप्ताहिक अवकाश था, इसलिए अंतिम स्थिति साप्ताहिक अवकाश है।';
                     if(s.st === 'P') { sum.P++; physicalDaysPresent++; }
                     else if(s.st === 'P/A') { sum.PA++; physicalDaysPresent++; }
                     else if(s.st === 'A') sum.A++;
@@ -3046,6 +3039,7 @@ Reason: ${approval.reason}`;
                     else if(s.st === 'W/O') sum.WO++;
                 }
                 if(s.st==='P/A' && s.fraudTypes.length) {
+                    s.reasonHi='केवल एक पंच मान्य है। इसलिए आधे दिन की हाज़िरी दर्ज हुई।';
                     const heldText=s.fraudTypes.map(type=>{
                         const state=fraudPunchState(punches[dKey][type],emp.department);
                         return `${type.toUpperCase()}: ${state.status==='rejected'?'Rejected by Admin':'Admin approval pending'}`;
@@ -3115,8 +3109,8 @@ Reason: ${approval.reason}`;
                 let cls='status-WO'; if(d.st==='P') cls='status-P'; else if(d.st==='A') cls='status-A'; else if(d.st==='P/A') cls='status-PA'; else if(d.st==='L') cls='status-L'; else if(d.st==='E') cls='status-E';
                 
                 if (d.st === 'F') cls = 'status-A';
-                const payload = punchHtml(JSON.stringify({ id: data.emp.id || currentEmployee?.id, date: d.date, types: d.fraudTypes || [], text: attendanceReasonHindi(d,data.emp.department), explanationOnly: !!(d.eventInfo || d.reasonHi || d.explanation) && !d.rem && !d.punchDetails?.some(detail => detail.approved) }));
-                const inf = (d.reasonHi || d.eventInfo || d.explanation || d.rem || d.punchDetails?.some(detail => detail.approved)) ? `<button type="button" data-report-info="${payload}" class="${(d.fraudTypes?.length || d.punchDetails?.some(detail => detail.approved)) ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-gray-200 text-gray-800'} rounded-full w-6 h-6 font-bold text-xs" aria-label="View attendance details">ⓘ</button>` : '-';
+                const payload = punchHtml(JSON.stringify({ id: data.emp.id || currentEmployee?.id, date: d.date, types: d.fraudTypes || [], text: attendanceReasonHindi(d,data.emp.department), explanationOnly: !!(d.eventInfo || d.explanation) && !d.rem && !d.punchDetails?.some(detail => detail.approved) }));
+                const inf = (d.eventInfo || d.explanation || d.rem || d.punchDetails?.some(detail => detail.approved)) ? `<button type="button" data-report-info="${payload}" class="${(d.fraudTypes?.length || d.punchDetails?.some(detail => detail.approved)) ? 'bg-red-50 text-red-600 border border-red-200' : 'bg-gray-200 text-gray-800'} rounded-full w-6 h-6 font-bold text-xs" aria-label="View attendance details">ⓘ</button>` : '-';
                 const photoCells = isAdminMode ? ['In','Out'].map(type => {
                     const url = validPunchPhoto(d.punchDetails?.find(detail => detail.type === type)?.punch?.photoUrl);
                     return `<td>${url ? `<a href="${punchHtml(url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold whitespace-nowrap" aria-label="View ${type.toUpperCase()} punch photo for ${punchHtml(d.date)}">View ↗</a>` : '<span class="text-gray-400" title="Photo unavailable">—</span>'}</td>`;
@@ -4742,7 +4736,7 @@ Reason: ${approval.reason}`;
                         <td class="font-mono text-xs ${inTime !== '-' ? 'text-green-700 font-bold' : ''}">${renderPunchTime(inTime, report.statuses[0].fraudTypes?.includes('In'), ['In','Both'].includes(report.statuses[0].timing?.side))}</td>
                         <td class="font-mono text-xs ${outTime !== '-' ? 'text-blue-700 font-bold' : ''}">${renderPunchTime(outTime, report.statuses[0].fraudTypes?.includes('Out'), ['Out','Both'].includes(report.statuses[0].timing?.side))}</td>
                         <td class="text-center" data-status="${st}">${stBadge}</td>
-                        <td class="text-center whitespace-nowrap" data-export="${punchHtml(infoText || '-')}">${(dialogInfo || punchMapPoints(dayPunch).length) ? `<button type="button" data-daywise-info="${punchHtml(dialogInfo)}" data-punch-maps="${punchHtml(JSON.stringify(punchMapPoints(dayPunch)))}" aria-label="${infoLabel}" title="${infoLabel}" class="w-7 h-7 rounded-full border font-bold ${infoStyle}">ⓘ</button>` : '—'}</td>
+                        <td class="text-center whitespace-nowrap" data-export="${punchHtml(infoText || '-')}">${(infoText || punchMapPoints(dayPunch).length) ? `<button type="button" data-daywise-info="${punchHtml(dialogInfo)}" data-punch-maps="${punchHtml(JSON.stringify(punchMapPoints(dayPunch)))}" aria-label="${infoLabel}" title="${infoLabel}" class="w-7 h-7 rounded-full border font-bold ${infoStyle}">ⓘ</button>` : '—'}</td>
                         ${daywisePhotoCell(dayPunch?.In)}
                         ${daywisePhotoCell(dayPunch?.Out)}
                         <td>${punchHtml(designationName(emp))}</td>
