@@ -1465,6 +1465,10 @@
                         </select>
                     </div>
                 </div>
+                <label id="lastActiveField" class="hidden block mt-3 text-sm font-bold">Last Active Date (inclusive)
+                    <input type="date" id="lastActiveDate" class="w-full p-2 mt-1 border rounded-lg">
+                    <small class="block text-gray-500">For older records, leave blank to use the last attendance entry.</small>
+                </label>
                 <div class="flex gap-3 mt-6">
                     <button id="saveEmpDetailsBtn" class="flex-1 bg-indigo-600 text-white font-bold py-3 rounded-xl hover:bg-indigo-700 shadow-md transition-colors">Save Details</button>
                     <button class="close-modal-btn flex-1 bg-gray-200 text-gray-800 font-bold py-3 rounded-xl hover:bg-gray-300 transition-colors">Cancel</button>
@@ -1481,7 +1485,7 @@
     </dialog>
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
-        import { getDatabase, ref, get, set, update, child, onValue, onDisconnect, serverTimestamp, query, orderByChild, limitToLast, orderByKey, endBefore, startAt, endAt, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
+        import { getDatabase, ref, get, set, update, child, onValue, onDisconnect, serverTimestamp, query, orderByChild, limitToFirst, limitToLast, orderByKey, endBefore, startAt, endAt, runTransaction } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-database.js";
         
         const firebaseConfig = {
             apiKey: "AIzaSyBTxsmXcmNECtLkht-OVtqXqFNrJvO-ja8", 
@@ -1640,6 +1644,44 @@
             return sortedEmployeeEntries().filter(([, emp]) => employeeIsActive(emp));
         }
 
+        function reportDayAllowed(emp, date) {
+            if (emp.historyStart && date < emp.historyStart) return false;
+            if (!employeeIsActive(emp) && (!emp.lastActiveDate || date > emp.lastActiveDate)) return false;
+            return !Object.values(emp.inactivePeriods || {}).some(period =>
+                date > period.lastActive && date < period.resumed);
+        }
+
+        const legacyBounds = new WeakMap();
+        async function reportEmployee(id, emp) {
+            if (legacyBounds.has(emp)) return {...emp,...legacyBounds.get(emp)};
+            if (employeeIsActive(emp) || emp.lastActiveDate) return emp;
+            // Older inactive records have no status date. Bound the report by stored attendance.
+            const path = ref(database, 'attendance/' + id);
+            const [first, last] = await Promise.all([limitToFirst(1), limitToLast(1)].map(limit =>
+                get(query(path, orderByKey(), startAt('1900-01-01'), endAt('9999-12-31'), limit))));
+            const bounds = {historyStart:Object.keys(first.val() || {})[0], lastActiveDate:Object.keys(last.val() || {})[0]};
+            legacyBounds.set(emp,bounds);
+            return {...emp,...bounds};
+        }
+
+        async function reportEntries(start, end, matches) {
+            const entries = sortedEmployeeEntries().filter(([,emp]) => matches(emp));
+            let next = 0;
+            await Promise.all(Array.from({length:Math.min(4,entries.length)}, async () => {
+                while (next < entries.length) {
+                    const index = next++;
+                    const [id, emp] = entries[index];
+                    entries[index] = [id, await reportEmployee(id,emp)];
+                }
+            }));
+            return entries.filter(([,emp]) => {
+                if (!employeeIsActive(emp) && (!emp.lastActiveDate || emp.lastActiveDate < start)) return false;
+                if (emp.historyStart && emp.historyStart > end) return false;
+                return !Object.values(emp.inactivePeriods || {}).some(period =>
+                    start > period.lastActive && end < period.resumed);
+            });
+        }
+
         const employeePickerConfigs = [
             { prefix: 'rep', select: 'repEmpSelect' },
             { prefix: 'manual', select: 'manualEmpSelect' },
@@ -1664,7 +1706,7 @@
             const department = document.getElementById(`${prefix}DeptFilter`).value;
             const location = document.getElementById(`${prefix}LocFilter`).value;
             const category = document.getElementById(`${prefix}CategoryFilter`)?.value || 'all';
-            return activeEmployeeEntries().filter(([, emp]) =>
+            return (prefix === "rep" ? sortedEmployeeEntries() : activeEmployeeEntries()).filter(([, emp]) =>
                 (!department || String(emp.department || '').trim() === department) &&
                 (!location || String(emp.location || '').trim() === location) && matchesPunchCategory(emp, category));
         }
@@ -1679,7 +1721,7 @@
             select.appendChild(placeholder);
             employees.forEach(([id, emp]) => {
                 const option = document.createElement('option');
-                option.value = id; option.textContent = `${emp.name || 'N/A'} (${id})`;
+                option.value = id; option.textContent = `${emp.name || 'N/A'} (${id})` + (employeeIsActive(emp) ? '' : ' · Inactive');
                 select.appendChild(option);
             });
             select.value = employees.some(([id]) => id === previous) ? previous : '';
@@ -1687,8 +1729,8 @@
         }
 
         function populateEmployeeSelects() {
-            const active = activeEmployeeEntries().map(([, emp]) => emp);
             employeePickerConfigs.forEach(config => {
+                const active = (config.prefix === 'rep' ? sortedEmployeeEntries() : activeEmployeeEntries()).map(([, emp]) => emp);
                 fillPickerFilter(`${config.prefix}DeptFilter`, [...globalSettings.departments, ...active.map(emp => emp.department)], 'All Departments');
                 fillPickerFilter(`${config.prefix}LocFilter`, [...globalSettings.locations, ...active.map(emp => emp.location)], 'All Locations');
                 populateEmployeePicker(config);
@@ -2864,6 +2906,10 @@
 
             for(let dt = new Date(start); dt <= end; dt.setDate(dt.getDate() + 1)) {
                 let dKey = getLocalDateStr(dt);
+                if (isAdmin && !reportDayAllowed(emp,dKey)) {
+                    statuses.push({date:dKey, st:'', in:'-', out:'-', rem:'', fraudTypes:[], noPunchDay:{}, punchDetails:[], outsideService:true});
+                    continue;
+                }
                 let isFuture = dKey > todayStr;
                 let s = { date: dKey, st: isFuture ? '' : 'A', in: '-', out: '-', rem: '', fraudTypes: [] };
                 let p = punches ? punches[dKey] : null;
@@ -3131,7 +3177,7 @@ Reason: ${approval.reason}`;
                     const text = [data.emp.name, d.date].filter(Boolean).join(' · ') + '\n\n' + info;
                     mapCell = (points.length || info) ? `<td><button type="button" data-individual-map="${punchHtml(text)}" data-punch-maps="${punchHtml(JSON.stringify(points))}" class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold whitespace-nowrap">Map Info</button></td>` : '<td>—</td>';
                 }
-                h+=`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="font-mono text-xs">${renderPunchTime(d.in, d.fraudTypes?.includes('In'), ['In','Both'].includes(d.timing?.side))}</td><td class="font-mono text-xs">${renderPunchTime(d.out, d.fraudTypes?.includes('Out'), ['Out','Both'].includes(d.timing?.side))}</td><td class="${cls}">${d.st}</td><td>${inf}</td>${photoCells}${mapCell}${isAdminMode ? `<td data-no-export>${timingAction(data.emp,d.date,d.noPunchDay,'individual',d) || noPunchAction(data.emp,d.date,d.noPunchDay,'individual')}</td>` : ''}</tr>`;
+                h+=`<tr><td>${d.date.split('-').reverse().join('/')}</td><td class="font-mono text-xs">${renderPunchTime(d.in, d.fraudTypes?.includes('In'), ['In','Both'].includes(d.timing?.side))}</td><td class="font-mono text-xs">${renderPunchTime(d.out, d.fraudTypes?.includes('Out'), ['Out','Both'].includes(d.timing?.side))}</td><td class="${cls}">${d.st}</td><td>${inf}</td>${photoCells}${mapCell}${isAdminMode ? `<td data-no-export>${d.outsideService ? '—' : timingAction(data.emp,d.date,d.noPunchDay,'individual',d) || noPunchAction(data.emp,d.date,d.noPunchDay,'individual')}</td>` : ''}</tr>`;
             });
             h+= `</tbody></table>`;
             document.getElementById(contId).innerHTML = h;
@@ -3168,9 +3214,18 @@ Reason: ${approval.reason}`;
             const empDat = isAdmin ? allEmployeesData[empId] : currentEmployee;
             document.getElementById('btn-text').style.display='none'; document.getElementById('btn-loader').style.display='block';
             try {
-                const snap = await get(query(ref(database, `attendance/${empId}`), orderByKey(), startAt(sd), endAt(ed)));
+                const [snap, profile] = await Promise.all([
+                    get(query(ref(database, `attendance/${empId}`), orderByKey(), startAt(sd), endAt(ed))),
+                    isAdmin ? reportEmployee(empId,empDat) : empDat
+                ]);
                 if (version !== reportVersion || currentEmployee?.id !== sessionEmployee || activeView !== 'report-section') return;
-                const data = calculateReport({ ...empDat, id: empId }, snap.exists() ? snap.val() : {}, sd, ed);
+                const data = calculateReport({ ...profile, id: empId }, snap.exists() ? snap.val() : {}, sd, ed);
+                if (isAdmin && data.statuses.length && data.statuses.every(day=>day.outsideService)) {
+                    document.getElementById('report-summary-box').classList.add('hidden');
+                    document.getElementById('duty-timings').classList.add('hidden');
+                    document.getElementById('report-container').textContent='No active days in this period.';
+                    return;
+                }
                 renderReportUI(data, 'duty-timings', 'report-container', isAdmin);
             } catch (err) {
                 if (version === reportVersion) showMessage('Report load nahi hui. Dobara Fetch karein.', 'error');
@@ -3215,7 +3270,7 @@ Reason: ${approval.reason}`;
                 const startStr = getLocalDateStr(startDate);
                 const endStr = getLocalDateStr(endDate);
 
-                const selectedEmployees = activeEmployeeEntries().filter(([,emp])=>matchesPunchCategory(emp, category));
+                const selectedEmployees = await reportEntries(startStr,endStr, emp=>matchesPunchCategory(emp, category));
                 const allPunches = await fetchAttendanceRange(selectedEmployees, startStr, endStr);
                 if(category !== document.getElementById('gridCategoryFilter').value || monthVal !== document.getElementById('gridMonth').value) return;
 
@@ -3717,10 +3772,19 @@ Reason: ${approval.reason}`;
                 document.getElementById('mod-emp-status').value = 'active';
             }
             
+            document.getElementById('lastActiveDate').value = allEmployeesData[empId]?.lastActiveDate || '';
+            document.getElementById('lastActiveField').classList.toggle('hidden', document.getElementById('mod-emp-status').value !== 'inactive');
             document.getElementById('mod-emp-category').value = punchCategory(empId ? allEmployeesData[empId] : null);
             fillDesignationSelect(empId ? allEmployeesData[empId]?.designationId : '');
             modal.classList.remove('hidden');
             modal.classList.add('flex');
+        };
+
+        document.getElementById('mod-emp-status').onchange = event => {
+            const inactive = event.target.value === 'inactive';
+            document.getElementById('lastActiveField').classList.toggle('hidden', !inactive);
+            if (inactive && !document.getElementById('lastActiveDate').value)
+                document.getElementById('lastActiveDate').value = istDate(Date.now());
         };
 
         document.getElementById('saveEmpDetailsBtn').addEventListener('click', async () => {
@@ -3747,6 +3811,20 @@ Reason: ${approval.reason}`;
                 
                 if (!isAdmin) throw new Error('Admin access required.');
                 if (newEmpData.attendanceCategory === 'Manual' && (!newEmpData.startTime || !newEmpData.endTime)) throw new Error('Manual category ke liye shift start aur end zaroori hain.');
+                const previous = allEmployeesData[empId];
+                const lastDate = document.getElementById('lastActiveDate').value;
+                if (newEmpData.status === 'inactive') {
+                    const today = istDate(await ensureAppTime());
+                    newEmpData.lastActiveDate = lastDate || previous?.lastActiveDate || (employeeIsActive(previous) ? today : null);
+                    if (newEmpData.lastActiveDate > today) throw new Error('Last active date cannot be in the future.');
+                } else if (previous && !employeeIsActive(previous)) {
+                    const resumed = istDate(await ensureAppTime());
+                    const past = await reportEmployee(empId, previous);
+                    if (past.lastActiveDate && past.lastActiveDate < resumed) {
+                        newEmpData.inactivePeriods = {...previous.inactivePeriods, [resumed]: {lastActive:past.lastActiveDate,resumed}};
+                    }
+                    newEmpData.lastActiveDate = null;
+                }
                 await update(ref(database, `employees/${empId}`), newEmpData);
                 allEmployeesData[empId] = {...allEmployeesData[empId], ...newEmpData};
                 populateEmployeeSelects(); 
@@ -4667,7 +4745,7 @@ Reason: ${approval.reason}`;
             showLoader('Fetching Daywise Data...');
             
             try {
-                const selectedEmployees = activeEmployeeEntries().filter(([,emp]) => (deptFilter === 'all' || emp.department === deptFilter) && (locFilter === 'all' || emp.location === locFilter) && matchesPunchCategory(emp, category));
+                const selectedEmployees = await reportEntries(checkDate,checkDate, emp => (deptFilter === 'all' || emp.department === deptFilter) && (locFilter === 'all' || emp.location === locFilter) && matchesPunchCategory(emp, category));
                 const allPunches = await fetchAttendanceRange(selectedEmployees, checkDate, checkDate);
                 if(category !== document.getElementById('daywiseCategoryFilter').value || checkDate !== document.getElementById('daywiseDate').value) return;
                 const tbody = document.getElementById('daywiseBody');
